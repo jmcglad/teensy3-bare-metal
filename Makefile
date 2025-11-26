@@ -1,51 +1,50 @@
 TARGET = blink
+ELF = $(TARGET).elf
+HEX = $(TARGET).hex
 
-# Configurable options
-OPTIONS = -DF_CPU=48000000 -D__MK20DX128__
+LINKER_SCRIPT = mk20dx128.ld
 
-# CPPFLAGS = compiler options for C and C++
-CPPFLAGS = -Wall -g -Os -mcpu=cortex-m4 -mthumb -nostdlib -MMD $(OPTIONS) -I.
+# Preprocessor flags
+CPPFLAGS = -DF_CPU=48000000 -D__MK20DX128__ -I. -MMD
 
-# Compiler options for C++ only
-CXXFLAGS = -std=gnu++0x -felide-constructors -fno-exceptions -fno-rtti
+# C compiler flags
+CFLAGS = -std=gnu99 -Wall -g -Os -mcpu=cortex-m4 -mthumb -nostdlib -ffreestanding
 
-# Compiler options for C only
-CFLAGS =
+# Linker flags
+LDFLAGS = -Wl,--gc-sections -mcpu=cortex-m4 -mthumb -T$(LINKER_SCRIPT)
 
-# Linker options
-LDFLAGS = -Os -Wl,--gc-sections -mcpu=cortex-m4 -mthumb -Tmk20dx128.ld
+# Toolchain programs
+PREFIX = arm-none-eabi-
+CC = $(PREFIX)gcc
+OBJCOPY = $(PREFIX)objcopy
+SIZE = $(PREFIX)size
 
-# Additional libraries to link
-LIBS = -lm
-
-# Names for the compiler programs
-PREFIX = arm-none-eabi
-CC = $(PREFIX)-gcc
-CXX = $(PREFIX)-g++
-OBJCOPY = $(PREFIX)-objcopy
-SIZE = $(PREFIX)-size
-
-# Automatically create lists of the sources and objects
-C_FILES := $(wildcard *.c)
-CPP_FILES := $(wildcard *.cpp)
-OBJS := $(C_FILES:.c=.o) $(CPP_FILES:.cpp=.o)
+# Lists of the source, object, and dependency files
+SRCS = blink.c mk20dx128.c
+OBJS = $(SRCS:.c=.o)
+DEPS = $(SRCS:.c=.d)
 
 #
 # Rules
 #
 
-all: $(TARGET).hex
+.PHONY: all clean
 
-$(TARGET).elf: $(OBJS) mk20dx128.ld
-	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LIBS)
+all: $(HEX)
 
-%.hex: %.elf
-	$(SIZE) $<
+$(HEX): $(ELF)
 	$(OBJCOPY) -O ihex -R .eeprom $< $@
+	$(SIZE) $<
 
-# Compiler generated dependency info
--include $(OBJS:.o=.d)
+$(ELF): $(OBJS) $(LINKER_SCRIPT)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJS)
+
+%.o: %.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
 clean:
-	rm -f *.o *.d $(TARGET).elf $(TARGET).hex
+	$(RM) $(OBJS) $(DEPS) $(ELF) $(HEX)
 
+# Compiler-generated dependency rules
+# THIS MUST BE THE LAST LINE IN THE MAKEFILE
+-include $(DEPS)
